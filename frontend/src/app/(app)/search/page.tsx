@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import SearchBar from "@/components/SearchBar";
 import EventLog from "@/components/EventLog";
+import EmptyState from "@/components/EmptyState";
 import { resolveSearchRoute } from "@/lib/search";
 import { searchEvents } from "@/lib/soroban";
 import { isIndexerConfigured } from "@/lib/indexed-db";
@@ -29,11 +30,18 @@ export default async function SearchPage({ searchParams }: Props) {
         </section>
       )}
       {query && events.length === 0 && (
-        <p className="text-prism-muted mt-6 text-sm">
-          {isIndexerConfigured()
-            ? `No match for "${query}". Try a transaction hash, a contract ID (starts with C), an account address (starts with G), a ledger sequence number, or a word from an event topic or value.`
-            : `No match for "${query}". Try a transaction hash, a contract ID (starts with C), an account address (starts with G), or a ledger sequence number.`}
-        </p>
+        <div className="mt-8">
+          <EmptyState
+            icon="search"
+            title={`No match for "${query}"`}
+            action={{ label: "Browse the explorer", href: "/explorer" }}
+          >
+            Try a transaction hash, a contract ID (starts with C), an account address (starts with G)
+            {isIndexerConfigured()
+              ? ", a ledger sequence number, or a word from an event topic or value."
+              : ", or a ledger sequence number."}
+          </EmptyState>
+        </div>
       )}
     </div>
   );

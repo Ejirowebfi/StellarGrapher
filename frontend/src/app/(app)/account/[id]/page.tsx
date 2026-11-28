@@ -1,6 +1,7 @@
 import { getAccount, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
-import { balanceLabel, formatNumber } from "@/lib/format";
+import DetailRow from "@/components/DetailRow";
+import { balanceLabel, formatNumber, shortHash } from "@/lib/format";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -41,7 +42,6 @@ export default async function AccountPage({ params }: Props) {
     throw err;
   }
 
-
   const flagLabels = [
     account.flags.authRequired && "auth required",
     account.flags.authRevocable && "auth revocable",
@@ -52,13 +52,17 @@ export default async function AccountPage({ params }: Props) {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-1">Account</h1>
-      <div className="flex items-start gap-2 mb-8">
+      <div className="flex items-start gap-2 mb-2">
         <p className="text-prism-muted font-mono text-sm break-all">{params.id}</p>
         <CopyButton value={params.id} what="account address" />
       </div>
+      <div className="flex flex-wrap items-center gap-2 mb-8 text-sm">
+        <span className="text-prism-muted">Sequence number:</span>
+        <span className="font-mono break-all">{account.sequence}</span>
+        <CopyButton value={account.sequence} what="sequence number" />
+      </div>
 
       <div className="rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4 mb-8">
-        <DetailRow label="Sequence" value={account.sequence} mono />
         <DetailRow label="Subentries" value={String(account.subentryCount)} />
         <DetailRow label="Signers" value={String(account.signerCount)} />
         <DetailRow label="Last Modified Ledger" value={`#${formatNumber(account.lastModifiedLedger)}`} />

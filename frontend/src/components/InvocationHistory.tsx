@@ -3,6 +3,10 @@ import type { InvocationHistoryItem } from "@/types";
 import { shortHash } from "@/lib/format";
 import EmptyState from "@/components/EmptyState";
 import RelativeTime from "@/components/RelativeTime";
+import Term from "@/components/Term";
+
+const INVOKE_DOCS_URL =
+  "https://developers.stellar.org/docs/build/guides/transactions/invoke-contract-tx-sdk";
 
 interface Props {
   items: InvocationHistoryItem[];
@@ -11,19 +15,31 @@ interface Props {
 }
 
 export default function InvocationHistory({ items, derivedFromEvents }: Props) {
-  const notice = derivedFromEvents && (
-    <p className="text-xs text-prism-muted mb-3">
-      No indexer is configured, so these invocations are derived from the contract&apos;s recent events on
-      the RPC node. A contract that emits no events won&apos;t appear here, and history only reaches back as
-      far as the node&apos;s retention window.
-    </p>
+  const notice = (
+    <>
+      <p className="text-xs text-prism-muted mb-3">
+        Each invocation declares a <Term term="footprint">footprint</Term>. Open a transaction to see its
+        resource usage.
+      </p>
+      {derivedFromEvents && (
+        <p className="text-xs text-prism-muted mb-3">
+          No indexer is configured, so these invocations are derived from the contract&apos;s recent events
+          on the RPC node. A contract that emits no events won&apos;t appear here, and history only reaches
+          back as far as the node&apos;s retention window.
+        </p>
+      )}
+    </>
   );
 
   if (items.length === 0) {
     return (
       <>
         {notice}
-        <EmptyState>
+        <EmptyState
+          icon="invocations"
+          title="No invocation history"
+          action={{ label: "Invoke a contract", href: INVOKE_DOCS_URL }}
+        >
           No recent invocations found. This contract may not emit events (invocation history is derived from
           them), or its recent activity may be outside the RPC node&apos;s retention window.
         </EmptyState>

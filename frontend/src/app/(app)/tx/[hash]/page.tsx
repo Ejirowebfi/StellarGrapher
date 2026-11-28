@@ -10,6 +10,7 @@ import { decodeInvocations, decodeTransactionFailure, getResourceUsage } from "@
 import { formatDate, formatFee, stroopsToXlm, formatNumber } from "@/lib/format";
 import { notFound } from "next/navigation";
 import DetailRow from "@/components/DetailRow";
+import Term from "@/components/Term";
 import Breadcrumb from "@/components/Breadcrumb";
 import RecordView from "@/components/RecordView";
 
@@ -198,6 +199,13 @@ export default async function TxPage({ params }: Props) {
           {i === 0 && returnValue !== null && <Row label="Return Value" value={returnValue} mono />}
           {i === 0 && resources && (
             <>
+              <div>
+                <h3 className="text-sm font-semibold">Resource usage</h3>
+                <p className="text-xs text-prism-muted">
+                  Limits declared by this transaction, alongside its{" "}
+                  <Term term="footprint">footprint</Term>.
+                </p>
+              </div>
               <DetailRow label="CPU Instructions" value={formatNumber(resources.instructions)} />
               <DetailRow label="Read Bytes" value={formatNumber(resources.readBytes)} />
               <DetailRow label="Write Bytes" value={formatNumber(resources.writeBytes)} />

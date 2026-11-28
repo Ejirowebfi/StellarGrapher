@@ -228,7 +228,7 @@ export async function getIndexedTokenTransfers(
   };
 }
 
-export interface IndexedEvent {
+export interface IndexedSearchEvent {
   eventId: string;
   contractId: string;
   type: string;
@@ -244,7 +244,10 @@ export interface IndexedEvent {
  * `search_vector` tsvector column the indexer maintains via trigger. Returns an
  * empty list when the indexer is not configured.
  */
-export async function searchIndexedEvents(query: string, limit: number): Promise<IndexedEvent[]> {
+export async function searchIndexedEvents(
+  query: string,
+  limit: number
+): Promise<IndexedSearchEvent[]> {
   if (!isIndexerConfigured()) return [];
   const { rows } = await getPool().query(
     `SELECT "eventId", "contractId", type, topic, value, "txHash", ledger, "createdAt"
