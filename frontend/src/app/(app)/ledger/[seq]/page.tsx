@@ -3,6 +3,7 @@ import { getLatestLedger, getLedger, isNotFound } from "@/lib/horizon";
 import { formatDate, formatNumber } from "@/lib/format";
 import { notFound } from "next/navigation";
 import DetailRow from "@/components/DetailRow";
+import RecordView from "@/components/RecordView";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export default async function LedgerPage({ params }: Props) {
 
   return (
     <div>
+      <RecordView type="ledger" id={String(ledger.sequence)} />
       <h1 className="text-2xl font-bold mb-1">Ledger</h1>
       <p className="text-prism-muted font-mono text-sm mb-4">#{ledger.sequence}</p>
 

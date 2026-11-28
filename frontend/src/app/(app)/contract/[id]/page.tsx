@@ -10,6 +10,9 @@ import CopyButton from "@/components/CopyButton";
 import SectionHeader from "@/components/SectionHeader";
 import Breadcrumb from "@/components/Breadcrumb";
 import BookmarkButton from "@/components/BookmarkButton";
+import PrintButton from "@/components/PrintButton";
+import RecordView from "@/components/RecordView";
+import { config } from "@/lib/config";
 import { EVENT_PAGE_SIZE, INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 
 export const dynamic = "force-dynamic";
@@ -154,11 +157,13 @@ export default async function ContractPage({ params }: Props) {
           { label: contractId },
         ]}
       />
+      {info && <RecordView type="contract" id={contractId} />}
       <h1 className="text-2xl font-bold mb-1">Contract</h1>
-      <div className="flex items-start gap-2 mb-8">
+      <div className="flex flex-wrap items-start gap-2 mb-8">
         <p className="text-prism-muted font-mono text-sm break-all">{contractId}</p>
         <CopyButton value={contractId} what="contract ID" />
         <BookmarkButton contractId={contractId} />
+        <PrintButton network={config.network} />
         {wasmSizeKb != null && (
           <span className="ml-auto shrink-0 rounded bg-prism-surface px-2 py-1 text-xs font-mono text-prism-muted">
             WASM: {wasmSizeKb.toFixed(2)} KB
@@ -176,7 +181,7 @@ export default async function ContractPage({ params }: Props) {
           href={TTL_DOCS_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-prism-accent underline hover:no-underline"
+          className="text-prism-accent underline hover:no-underline print:hidden"
         >
           Extend TTL
         </a>
@@ -195,7 +200,7 @@ export default async function ContractPage({ params }: Props) {
         </section>
 
         {wasm && wasm.functions.length > 0 && (
-          <section>
+          <section data-print-hide>
             <h2 className="text-lg font-semibold mb-3">Invoke (simulate)</h2>
             <InvokeTool contractId={contractId} functions={wasm.functions} types={wasm.types} />
           </section>

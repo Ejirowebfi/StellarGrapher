@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CopyButton } from '@/components/CopyButton';
+import CopyButton from '@/components/CopyButton';
+import RecentlyViewed from '@/components/RecentlyViewed';
 
 interface ContractEntry {
   id: string;
@@ -29,7 +30,7 @@ function Identifier({ value, label }: { value: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1 font-mono text-sm">
       <span title={value}>{truncate(value)}</span>
-      <CopyButton value={value} label={label} />
+      <CopyButton value={value} what={label} />
     </span>
   );
 }
@@ -107,6 +108,8 @@ export default function ExplorerPage() {
           className="w-full max-w-md rounded border border-gray-300 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         />
       </header>
+
+      <RecentlyViewed />
 
       {loading ? (
         <p className="text-sm text-gray-500">Loading…</p>

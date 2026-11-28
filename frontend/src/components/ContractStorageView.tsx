@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ExpandableValue from "./ExpandableValue";
 import StorageLookup from "./StorageLookup";
+import EmptyState from "./EmptyState";
 import { lookupStorageKeyAction } from "@/lib/actions";
 import type { StorageKeyKind } from "@/lib/soroban";
 import type { StorageEntry } from "@/types";
@@ -65,8 +66,10 @@ export default function ContractStorageView({ contractId, instanceStorage, fullS
           </table>
         </div>
       )}
-      <StorageLookup contractId={contractId} />
-      <div className="mt-4 rounded-xl border border-prism-border bg-prism-surface p-4" data-testid="storage-lookup">
+      <div data-print-hide>
+        <StorageLookup contractId={contractId} />
+      </div>
+      <div className="mt-4 rounded-xl border border-prism-border bg-prism-surface p-4" data-testid="storage-lookup" data-print-hide>
         <p className="text-sm text-prism-muted mb-3">
           Look up a single persistent or temporary entry by key. Soroban RPC can&apos;t enumerate a
           contract&apos;s storage, so the key has to be known in advance.
