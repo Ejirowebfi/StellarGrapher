@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { xdr } from "@stellar/stellar-sdk";
 import { getTransaction, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
+import { config } from "@/lib/config";
+import { sendTransactionCurl } from "@/lib/curl";
 import { getInvocationReturnValue } from "@/lib/soroban";
 import { decodeInvocations, decodeTransactionFailure, getResourceUsage } from "@/lib/xdr";
 import { formatDate, formatFee, stroopsToXlm, formatNumber } from "@/lib/format";
@@ -168,9 +170,16 @@ export default async function TxPage({ params }: Props) {
           key={invocation.operationIndex}
           className="mt-6 rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4"
         >
-          <h2 className="text-lg font-semibold mb-1">
-            Soroban Invocation <span className="text-sm font-mono text-prism-muted">operation #{invocation.operationIndex}</span>
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold mb-1">
+              Soroban Invocation <span className="text-sm font-mono text-prism-muted">operation #{invocation.operationIndex}</span>
+            </h2>
+            <CopyButton
+              value={sendTransactionCurl(config.sorobanRpcUrl, tx.envelopeXdr)}
+              what="cURL command"
+              text="Copy as cURL"
+            />
+          </div>
           <Row label="Contract" value={invocation.contractId} mono link={`/contract/${invocation.contractId}`} />
           <Row label="Function" value={invocation.functionName} mono />
           {invocation.args.length > 0 && (
