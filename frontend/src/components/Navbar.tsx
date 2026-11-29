@@ -38,18 +38,8 @@ export default function Navbar() {
         </div>
         <div className="flex items-center gap-5 text-sm text-prism-muted shrink-0">
           <NetworkSelector current={config.network} />
-          <Link href="/explorer" className="hover:text-prism-strong transition">Home</Link>
-          <Link href="/xdr" className="hover:text-prism-strong transition">XDR</Link>
-          <Link href="/docs" className="hover:text-prism-strong transition">API</Link>
+          <NavLinks />
           <FavouritesDropdown />
-          <a
-            href="https://github.com/prism-explorer/prism"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-prism-strong transition"
-          >
-            GitHub
-          </a>
           <ShortcutsHint />
         </div>
       </div>

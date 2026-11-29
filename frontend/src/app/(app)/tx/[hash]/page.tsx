@@ -9,6 +9,7 @@ import { formatDate, formatFee, stroopsToXlm, formatNumber } from "@/lib/format"
 import { notFound } from "next/navigation";
 import DetailRow from "@/components/DetailRow";
 import Breadcrumb from "@/components/Breadcrumb";
+import RecordView from "@/components/RecordView";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,7 @@ export default async function TxPage({ params }: Props) {
           { label: params.hash },
         ]}
       />
+      <RecordView type="transaction" id={params.hash} />
       <h1 className="text-2xl font-bold mb-1">Transaction</h1>
       <div className="flex items-start gap-2 mb-8">
         <p className="text-prism-muted font-mono text-sm break-all">{params.hash}</p>

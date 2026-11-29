@@ -64,7 +64,7 @@ export default function LiveInvocationHistory({
           {exportCsv && (
             <a
               href={`/api/contract/${encodeURIComponent(contractId)}/invocations?format=csv`}
-              className="text-sm text-prism-accent hover:underline"
+              className="text-sm text-prism-accent hover:underline print:hidden"
             >
               Export CSV
             </a>

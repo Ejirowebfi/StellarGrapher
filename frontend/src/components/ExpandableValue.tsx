@@ -24,7 +24,8 @@ export default function ExpandableValue({ value, previewLength = 96 }: Props) {
 
   return (
     <div className="flex items-start gap-2">
-      <span className="min-w-0 break-all">{shown}</span>
+      <span className="min-w-0 break-all print:hidden">{shown}</span>
+      <span className="hidden min-w-0 break-all print:inline">{value}</span>
       {isLong && (
         <button
           type="button"

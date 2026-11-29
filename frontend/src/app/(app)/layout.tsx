@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { config } from "@/lib/config";
 import "../globals.css";
+import "../print.css";
 import Navbar from "@/components/Navbar";
 import ConfigWarning from "@/components/ConfigWarning";
 import Footer from "@/components/Footer";
