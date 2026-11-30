@@ -12,9 +12,13 @@ Unreleased changes live on `main` until a tagged release is cut.
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)
+- **Breaking:** `/api/account/[id]/contracts` items are now `{ contractId, deployedAtLedger, deployedAt }`, and the route answers 503 without an indexer and 404 for an unknown account (#42)
+- `/api/contract/[id]/events` returns 25 events per page by default, down from 50 (#44)
 - **Breaking:** every API error is now `{ error: { code, message, details? } }`; the former top-level `error` string, `code`, `rpcUrl` and `docsUrl` fields moved into it (#51)
 
 ### Added
+- `/api/stats/network` reports TPS, average ledger close time, active contract count and the latest ledger (#43)
 - The explorer transaction list scrolls infinitely through history and filters by Soroban operation type, a network stats page charts recent transaction fees, and contract invocations can be copied as cURL (#25, #26, #27, #28)
 - `/api/contract/[id]/abi` returns the parsed contract spec (#52)
 - `/api/search` returns categorised hits across contracts, transactions, accounts and ledgers (#50)
@@ -32,12 +36,9 @@ Unreleased changes live on `main` until a tagged release is cut.
 - RPC event lookup failures reported separately from empty results (PR #184)
 
 ### Fixed
-<<<<<<< HEAD
 - API security: validate `contractId` and `txHash` route parameters with strict StrKey/hex regexes before RPC or database queries (#121)
 - The navbar highlights the active route (#38); copy buttons, the explorer page, and the empty storage view no longer reference missing names
-=======
 - Account, storage, and explorer views: missing or mismatched imports, a broken copy button label, and a duplicated storage lookup form
->>>>>>> 027d741 (docs: add changelog entry for issues #33-#36)
 - Contract page section-item count display (PR #179)
 - XDR decoder: split partial-decode from spec fuzz, improved error paths (PR #172)
 - API hardening: Horizon error propagation, pagination fixes (PR #174)

@@ -216,6 +216,41 @@ export async function getNetworkPulse(): Promise<NetworkPulse> {
   };
 }
 
+/** How many recent ledgers the network statistics average over (about two minutes). */
+const NETWORK_STATS_LEDGERS = 21;
+
+export interface LedgerThroughput {
+  latestLedger: number;
+  tps: number;
+  avgLedgerCloseMs: number;
+}
+
+/**
+ * Throughput and close time averaged over the most recent ledgers. The oldest
+ * one only marks where the measured interval starts, so its transactions are
+ * not counted.
+ */
+export async function getLedgerThroughput(): Promise<LedgerThroughput> {
+  const data = await get<HorizonPage<HorizonLedger>>(
+    `/ledgers?order=desc&limit=${NETWORK_STATS_LEDGERS}`,
+    5
+  );
+  const records = data._embedded.records;
+  const intervals = records.length - 1;
+  const elapsedMs =
+    intervals > 0
+      ? new Date(records[0].closed_at).getTime() - new Date(records[intervals].closed_at).getTime()
+      : 0;
+  const transactions = records
+    .slice(0, -1)
+    .reduce((sum, r) => sum + r.successful_transaction_count + r.failed_transaction_count, 0);
+  return {
+    latestLedger: records[0].sequence,
+    tps: elapsedMs > 0 ? transactions / (elapsedMs / 1000) : 0,
+    avgLedgerCloseMs: elapsedMs > 0 ? Math.round(elapsedMs / intervals) : 0,
+  };
+}
+
 /**
  * Horizon returns int64-capable fields as JSON strings. Prism formats fees as
  * numbers, and every fee is far below 2^53, so converting is safe here —

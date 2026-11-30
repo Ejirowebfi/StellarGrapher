@@ -232,6 +232,11 @@ export async function getContractWasmInfo(contractId: string): Promise<ContractW
   }
 }
 
+/** A WASM contract's raw bytecode. Throws when the RPC node can't supply it. */
+export async function getContractWasm(contractId: string): Promise<Buffer> {
+  return server().getContractWasmByContractId(contractId);
+}
+
 /** Exported for testing only — clears the in-memory WASM ABI cache. */
 export function _clearWasmAbiCacheForTesting(): void {
   wasmAbiCache.clear();

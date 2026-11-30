@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getContractEventsPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
-import { EVENT_PAGE_SIZE } from "@/lib/contract-lists";
+import { EVENT_API_DEFAULT_LIMIT, EVENT_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
@@ -122,7 +122,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     });
   }
 
-  const request = parsePageRequest(url, EVENT_PAGE_SIZE);
+  const request = parsePageRequest(url, EVENT_API_DEFAULT_LIMIT);
   if (!request) {
     return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }

@@ -347,6 +347,23 @@ export async function getIndexedAccountContracts(
   };
 }
 
+/**
+ * How many distinct contracts were invoked or emitted an event after
+ * `sinceLedger`. Null without an indexer, since RPC can't answer this.
+ */
+export async function countIndexedActiveContracts(sinceLedger: number): Promise<number | null> {
+  if (!isIndexerConfigured()) return null;
+  const { rows } = await getPool().query(
+    `SELECT COUNT(*)::int AS count FROM (
+       SELECT "contractId" FROM "Invocation" WHERE ledger > $1
+       UNION
+       SELECT "contractId" FROM "ContractEventRecord" WHERE ledger > $1
+     ) AS active`,
+    [sinceLedger]
+  );
+  return rows[0].count;
+}
+
 export interface IndexedGap {
   fromLedger: number;
   toLedger: number;

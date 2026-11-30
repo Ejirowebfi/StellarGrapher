@@ -19,22 +19,71 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 | `GET`  | `/api/contract/[id]/storage/full`      | Full storage-key enumeration (requires the indexer).               |
 | `GET`  | `/api/contract/[id]/invocations`       | Paginated invocation history (cursor-based).                       |
 | `GET`  | `/api/contract/[id]/events`            | Paginated emitted events (cursor-based).                           |
-| `GET`  | `/api/contract/[id]/wasm`              | WASM bytecode size and parsed ABI/spec.                            |
+| `GET`  | `/api/contract/[id]/wasm`              | Download the raw WASM bytecode.                                    |
 | `POST` | `/api/contract/[id]/simulate`          | Read-only contract simulation (dry run).                           |
 | `GET`  | `/api/contract/[id]/abi`               | Functions, events and errors from the contract's spec.             |
 | `GET`  | `/api/account/[id]/contracts`          | Paginated contracts deployed by an account (requires the indexer). |
+| `GET`  | `/api/stats/network`                   | Aggregated network statistics.                                     |
 | `GET`  | `/api/search?q=<term>`                 | Categorised search hits.                                           |
 
 Paginated endpoints accept `?limit=` and `?cursor=` query parameters; see
 [ADR 0001](../adr/0001-cursor-based-pagination.md) for why pagination is
 cursor-based rather than offset-based.
 
+## Contract events
+
+`GET /api/contract/[id]/events?limit=<n>&cursor=<token>` returns
+`{ "events": [], "nextCursor": null, "error": null }`. `limit` defaults to 25
+and is capped at 100. Pass `nextCursor` back as `cursor` for the next older
+page; it is `null` on the last page. Without an indexer the RPC node's retention
+window cannot be paged, so one page is returned and `nextCursor` is always
+`null`.
+
+## Contract WASM
+
+`GET /api/contract/[id]/wasm` returns the bytecode as `application/wasm`, with
+`Content-Disposition: attachment; filename="<id>.wasm"`:
+
+```sh
+curl -o contract.wasm http://localhost:3000/api/contract/<id>/wasm
+```
+
+`?format=json` returns the size and parsed spec instead.
+
+## Account contracts
+
+`GET /api/account/[id]/contracts?limit=<n>&cursor=<token>` (default 20, at most
+100) lists the contracts an account deployed, newest first:
+
+```json
+{
+  "contracts": [{ "contractId": "C...", "deployedAtLedger": 4064026, "deployedAt": "2026-11-01T00:00:00.000Z" }],
+  "nextCursor": null
+}
+```
+
+It requires the indexer and answers `503` without one, or `404` with
+`ACCOUNT_NOT_FOUND` for an unknown account.
+
+## Network statistics
+
+`GET /api/stats/network`:
+
+```json
+{ "tps": 42.5, "avgLedgerCloseMs": 5800, "activeContracts": 128, "latestLedger": 4064026 }
+```
+
+`tps` (successful and failed transactions) and `avgLedgerCloseMs` are averaged
+over the last 20 ledger intervals. `activeContracts` counts contracts invoked or
+emitting events in the last 17,280 ledgers (about 24 hours), as seen by the
+indexer, and is `null` without one.
+
 ## Contract ABI
 
 `GET /api/contract/[id]/abi` returns the ABI parsed from the WASM's
 `contractspecv0` section. `docs` is an empty string when the contract has none.
-User-defined types appear in signatures by name; `/wasm` returns their
-definitions.
+User-defined types appear in signatures by name; `/wasm?format=json` returns
+their definitions.
 
 ```json
 {
@@ -98,6 +147,7 @@ Match on `code`; the wording of `message` may change.
 | `INVALID_STORAGE_KEY`     | 400    | The storage key can't be encoded as the requested kind.        |
 | `NOT_A_WASM_CONTRACT`     | 400    | `/wasm` was asked about a Stellar Asset Contract.              |
 | `NOT_FOUND`               | 404    | No such API endpoint.                                          |
+| `ACCOUNT_NOT_FOUND`       | 404    | The account doesn't exist.                                     |
 | `CONTRACT_NOT_FOUND`      | 404    | The contract doesn't exist or couldn't be read.                |
 | `NO_CONTRACT_SPEC`        | 404    | The contract has no spec section.                              |
 | `TRANSACTION_NOT_FOUND`   | 404    | The transaction couldn't be fetched.                           |
@@ -107,7 +157,7 @@ Match on `code`; the wording of `message` may change.
 | `PAYLOAD_TOO_LARGE`       | 413    | The request body is over the size limit.                       |
 | `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
-| `INDEXER_NOT_CONFIGURED`  | 501    | The endpoint needs the indexer.                                |
+| `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
 | `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
 | `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
 
@@ -142,6 +192,7 @@ block the others. Counters live in memory, one set per process.
 | `/api/contract/[id]/abi`                         | `contract-abi`             | 30 / min   |
 | `/api/account/[id]/contracts`                    | `account-contracts`        | 30 / min   |
 | `/api/search`                                    | `search`                   | 30 / min   |
+| `/api/stats/network`                             | `network-stats`            | 30 / min   |
 
 The window is 60 seconds for every scope.
 
