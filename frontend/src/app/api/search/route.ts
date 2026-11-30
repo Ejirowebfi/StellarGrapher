@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAccount, getLedger, getTransaction, HorizonError } from "@/lib/horizon";
 import { getContractInfo, isRpcUnreachableError, searchEvents } from "@/lib/soroban";
-import { classifySearchQuery } from "@/lib/search";
+import { classifySearchQuery, groupSearchHits, searchHitsFromEvents } from "@/lib/search";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_QUERY_LENGTH = 200;
 const MAX_LEDGER_SEQUENCE = 4_294_967_295;
+const EVENT_SAMPLE = 20;
 
 interface SearchHit {
   id: string;
@@ -75,7 +76,7 @@ async function search(query: string): Promise<SearchResults> {
     }
     case "text": {
       // Matches in indexed event data; empty when no indexer is configured.
-      const events = await searchEvents(query);
+      const events = await searchEvents(query, EVENT_SAMPLE);
       results.contracts = Array.from(new Set(events.map((e) => e.contractId))).map(contractHit);
       results.transactions = Array.from(new Set(events.map((e) => e.txHash))).map(transactionHit);
       break;

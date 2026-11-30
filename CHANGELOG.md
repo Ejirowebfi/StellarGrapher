@@ -21,6 +21,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 - API responses over 1 KB are compressed with Brotli or gzip (#49)
 - Contract views fit 375 px screens, the invoke tool validates arguments inline, contract pages chart WASM section sizes, and contract lists show TTL status badges (#29, #30, #31, #32)
 - Event log topic filter, a "Recently Viewed" list on the explorer dashboard, and print/PDF export of contract snapshots (#37, #39, #40)
+- Empty-state cards, categorised search suggestions, Soroban term tooltips, and the account sequence number with a copy button (issues #33, #34, #35, #36)
 - Contract pages and APIs gain TTL details, CSV exports, bookmarks, sortable history APIs, invocation argument decoding, keyboard shortcuts, and safer XDR navigation (PRs #172, #171, #158, #157, #156, #155, #154)
 - Indexer improvements add contract filtering, batching/checkpointed backfills, token and storage-change indexing, retention, failover, and query/pool diagnostics (PRs #168, #167, #165, #164, #162, #160)
 - Local-network setup, HSTS, and contract-contribution documentation are expanded (PRs #177, #176, #175)
@@ -31,8 +32,12 @@ Unreleased changes live on `main` until a tagged release is cut.
 - RPC event lookup failures reported separately from empty results (PR #184)
 
 ### Fixed
+<<<<<<< HEAD
 - API security: validate `contractId` and `txHash` route parameters with strict StrKey/hex regexes before RPC or database queries (#121)
 - The navbar highlights the active route (#38); copy buttons, the explorer page, and the empty storage view no longer reference missing names
+=======
+- Account, storage, and explorer views: missing or mismatched imports, a broken copy button label, and a duplicated storage lookup form
+>>>>>>> 027d741 (docs: add changelog entry for issues #33-#36)
 - Contract page section-item count display (PR #179)
 - XDR decoder: split partial-decode from spec fuzz, improved error paths (PR #172)
 - API hardening: Horizon error propagation, pagination fixes (PR #174)

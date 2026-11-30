@@ -13,6 +13,9 @@ interface Props {
   error?: string | null;
 }
 
+const DEPLOY_DOCS_URL =
+  "https://developers.stellar.org/docs/build/smart-contracts/getting-started/deploy-to-testnet";
+
 function linkifyAddresses(text: string): React.ReactNode {
   const addressPattern = /\b([GC][A-Z2-7]{55})\b/g;
   const parts: React.ReactNode[] = [];
@@ -55,7 +58,11 @@ export default function EventLog({ events, specs = [], error = null }: Props) {
 
   if (events.length === 0) {
     return (
-      <EmptyState>
+      <EmptyState
+        icon="events"
+        title="No events yet"
+        action={{ label: "Deploy a contract", href: DEPLOY_DOCS_URL }}
+      >
         No events emitted by this contract in the last ~24h (the RPC node&apos;s retention window).
       </EmptyState>
     );

@@ -7,6 +7,7 @@ import LiveInvocationHistory from "@/components/LiveInvocationHistory";
 import InvokeTool from "@/components/InvokeTool";
 import LiveEventLog from "@/components/LiveEventLog";
 import CopyButton from "@/components/CopyButton";
+import Term from "@/components/Term";
 import SectionHeader from "@/components/SectionHeader";
 import Breadcrumb from "@/components/Breadcrumb";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -173,7 +174,9 @@ export default async function ContractPage({ params }: Props) {
       </div>
 
       <div className="mb-8 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-prism-muted">Expiration ledger:</span>
+        <span className="text-prism-muted">
+          Expiration ledger (<Term term="ttl">TTL</Term>):
+        </span>
         <span className="font-mono">
           {expirationLedger != null ? expirationLedger.toLocaleString() : "—"}
         </span>
