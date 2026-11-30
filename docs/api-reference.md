@@ -15,6 +15,9 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 | `GET`  | `/api/health`                          | Status of the RPC, Horizon and Postgres components.                |
 | `GET`  | `/api/ledger/[seq]`                    | A single ledger by sequence number.                                |
 | `GET`  | `/api/tx/[hash]`                       | A single transaction by hash.                                      |
+| `GET`  | `/api/tx/[hash]/events`                | Contract events one transaction emitted.                           |
+| `GET`  | `/api/ledger/[seq]/contracts`          | Paginated contracts existing at a ledger (requires the indexer).   |
+| `GET`  | `/api/openapi.json`                    | OpenAPI 3.1 spec of the API.                                       |
 | `GET`  | `/api/contract/[id]`                   | Contract metadata: executable, storage summary, deployment info.   |
 | `GET`  | `/api/contract/[id]/storage`           | Point lookups of contract storage by key.                          |
 | `GET`  | `/api/contract/[id]/storage/full`      | Full storage-key enumeration (requires the indexer).               |
@@ -174,6 +177,52 @@ ledger that uploaded the WASM and its hash. Send it back in `If-None-Match` to
 get a `304`. A client that honours the TTL can see the old WASM for up to an
 hour after a contract is upgraded.
 
+## OpenAPI spec
+
+`GET /api/openapi.json` describes every route, with request and response
+schemas, as OpenAPI 3.1. Point Swagger UI or a client generator at it. The
+source is `frontend/src/lib/openapi.ts`; `npm run openapi:validate` (also run in
+CI) fails if it is invalid or misses a route.
+
+## Request IDs
+
+Every response carries an `X-Request-ID` header. Send your own (1-128 visible
+ASCII characters) and it is echoed back; otherwise a UUID v4 is generated.
+Server log lines written while handling the request are prefixed with
+`[req:<id>]`, so quote the ID when reporting an error.
+
+## Transaction events
+
+`GET /api/tx/[hash]/events` returns a JSON array of events in emission order,
+empty when the transaction failed or emitted none. Events come from the RPC node,
+or the indexer once the transaction is outside the RPC retention window. When
+neither has them it answers `410` with `EVENTS_UNAVAILABLE`.
+
+```json
+[
+  {
+    "id": "<hash>-0-0",
+    "contractId": "C...",
+    "type": "contract",
+    "topic": ["transfer"],
+    "value": "100",
+    "txHash": "<hash>",
+    "ledger": 4064026,
+    "timestamp": "2026-11-30T12:00:00.000Z"
+  }
+]
+```
+
+## Contracts at a ledger
+
+`GET /api/ledger/[seq]/contracts` lists the contracts deployed at or before the
+ledger, newest first, 20 per page. Only deployments the indexer has seen are
+included. Without an indexer it answers `503` with `INDEXER_NOT_CONFIGURED`.
+
+```json
+{ "contracts": [{ "contractId": "C...", "createdAt": "2026-11-30T12:00:00.000Z" }], "nextCursor": null }
+```
+
 ## Contract ABI
 
 `GET /api/contract/[id]/abi` returns the ABI parsed from the WASM's
@@ -251,6 +300,7 @@ Match on `code`; the wording of `message` may change.
 | `LEDGER_NOT_FOUND`        | 404    | The ledger couldn't be fetched.                                |
 | `STORAGE_ENTRY_NOT_FOUND` | 404    | No storage entry exists for that key.                          |
 | `METHOD_NOT_ALLOWED`      | 405    | The endpoint doesn't support that method; see `Allow`.         |
+| `EVENTS_UNAVAILABLE`      | 410    | Neither the RPC node nor the indexer has the transaction's events. |
 | `PAYLOAD_TOO_LARGE`       | 413    | The request body is over the size limit.                       |
 | `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
@@ -292,6 +342,9 @@ block the others. Counters live in memory, one set per process.
 | `/api/account/[id]/contracts`                    | `account-contracts`        | 30 / min   |
 | `/api/search`                                    | `search`                   | 30 / min   |
 | `/api/stats/network`                             | `network-stats`            | 30 / min   |
+| `/api/tx/[hash]/events`                          | `tx-events`                | 30 / min   |
+| `/api/ledger/[seq]/contracts`                    | `ledger-contracts`         | 30 / min   |
+| `/api/openapi.json`                              | `openapi`                  | 30 / min   |
 
 The window is 60 seconds for every scope.
 

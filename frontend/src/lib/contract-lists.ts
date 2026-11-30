@@ -7,3 +7,5 @@ export const STORAGE_KEY_PAGE_SIZE = 50;
 export const TOKEN_TRANSFER_PAGE_SIZE = 50;
 /** First-page size for an account's deployed-contract list. */
 export const ACCOUNT_CONTRACT_PAGE_SIZE = 20;
+/** First-page size for the contracts existing at a ledger. */
+export const LEDGER_CONTRACT_PAGE_SIZE = 20;
