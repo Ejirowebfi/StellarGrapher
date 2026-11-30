@@ -18,10 +18,10 @@ const endpoints: Endpoint[] = [
   {
     method: "GET",
     path: "/api/contract/:id/wasm",
-    description:
-      "WASM bytecode size and a best-effort parsed ABI: function names, args and return types, any events the contract declares (name, topics, data fields), and its own type definitions (structs, unions, enums).",
+    description: "Download the contract's raw WASM bytecode (application/wasm).",
+    params: "format=json (size and parsed spec, including type definitions, instead of the binary)",
     example: "/api/contract/CDPUJYCTPGPEGS6MBXYLEWTYSGCPVKUHCURLF2ORT3RAVL5TF5JKIAI5/wasm",
-    notes: "404s if the contract has no WASM (e.g. a Stellar Asset Contract).",
+    notes: "404s if the contract is not found; 400s if it has no WASM (e.g. a Stellar Asset Contract).",
   },
   {
     method: "GET",
@@ -34,7 +34,7 @@ const endpoints: Endpoint[] = [
     method: "GET",
     path: "/api/contract/:id/events",
     description: "Events emitted by the contract.",
-    params: "limit (default 50, max 100), cursor",
+    params: "limit (default 25, max 100), cursor",
     example: "/api/contract/CDPUJYCTPGPEGS6MBXYLEWTYSGCPVKUHCURLF2ORT3RAVL5TF5JKIAI5/events?limit=10",
     notes:
       "Full history since the indexer started, when one is configured (see indexer/), newest first. Each response has a nextCursor, null on the last page; pass it back as cursor to get the older events. Without an indexer, the RPC node's retention window (~24h on public nodes) is returned in one response and nextCursor is always null.",
@@ -72,6 +72,22 @@ const endpoints: Endpoint[] = [
     body: '{ "functionName": "current_root", "args": [{ "value": "42", "type": "U32" }] }',
     example: "/api/contract/CDPUJYCTPGPEGS6MBXYLEWTYSGCPVKUHCURLF2ORT3RAVL5TF5JKIAI5/simulate",
     notes: "No signing, no submission, no funds at risk. Rate-limited more tightly than the read routes (10/min).",
+  },
+  {
+    method: "GET",
+    path: "/api/account/:id/contracts",
+    description: "Contracts deployed by an account: contractId, deployedAtLedger and deployedAt, newest first.",
+    params: "limit (default 20, max 100), cursor",
+    example: "/api/account/:id/contracts?limit=10",
+    notes: "Requires the indexer (returns 503 without one). 404s if the account is not found.",
+  },
+  {
+    method: "GET",
+    path: "/api/stats/network",
+    description: "Network health: tps, avgLedgerCloseMs, activeContracts and latestLedger.",
+    example: "/api/stats/network",
+    notes:
+      "tps and close time are averaged over the last 20 ledger intervals. activeContracts counts contracts invoked or emitting events in about the last 24 hours, and is null without an indexer.",
   },
   {
     method: "GET",
