@@ -3,15 +3,23 @@ import type { Metadata } from "next";
 import { xdr } from "@stellar/stellar-sdk";
 import { getTransaction, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
+import { config } from "@/lib/config";
+import { sendTransactionCurl } from "@/lib/curl";
 import { getInvocationReturnValue } from "@/lib/soroban";
 import { decodeInvocations, decodeTransactionFailure, getResourceUsage } from "@/lib/xdr";
 import { formatDate, formatFee, stroopsToXlm, formatNumber } from "@/lib/format";
 import { notFound } from "next/navigation";
 import DetailRow from "@/components/DetailRow";
+import Breadcrumb from "@/components/Breadcrumb";
+import RecordView from "@/components/RecordView";
 
 export const dynamic = "force-dynamic";
 
 interface Props { params: { hash: string } }
+
+// Decoded XDR values (e.g. ScString args, return values, memos) are attacker-
+// controlled. They are always rendered as React text children below — never via
+// dangerouslySetInnerHTML — so React escapes them and no markup is executed.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shortHash = `${params.hash.slice(0, 8)}…${params.hash.slice(-8)}`;
@@ -70,6 +78,14 @@ export default async function TxPage({ params }: Props) {
 
   return (
     <div>
+      <Breadcrumb
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Transactions", href: "/tx" },
+          { label: params.hash },
+        ]}
+      />
+      <RecordView type="transaction" id={params.hash} />
       <h1 className="text-2xl font-bold mb-1">Transaction</h1>
       <div className="flex items-start gap-2 mb-8">
         <p className="text-prism-muted font-mono text-sm break-all">{params.hash}</p>
@@ -154,9 +170,16 @@ export default async function TxPage({ params }: Props) {
           key={invocation.operationIndex}
           className="mt-6 rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4"
         >
-          <h2 className="text-lg font-semibold mb-1">
-            Soroban Invocation <span className="text-sm font-mono text-prism-muted">operation #{invocation.operationIndex}</span>
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold mb-1">
+              Soroban Invocation <span className="text-sm font-mono text-prism-muted">operation #{invocation.operationIndex}</span>
+            </h2>
+            <CopyButton
+              value={sendTransactionCurl(config.sorobanRpcUrl, tx.envelopeXdr)}
+              what="cURL command"
+              text="Copy as cURL"
+            />
+          </div>
           <Row label="Contract" value={invocation.contractId} mono link={`/contract/${invocation.contractId}`} />
           <Row label="Function" value={invocation.functionName} mono />
           {invocation.args.length > 0 && (
@@ -178,11 +201,25 @@ export default async function TxPage({ params }: Props) {
               <DetailRow label="CPU Instructions" value={formatNumber(resources.instructions)} />
               <DetailRow label="Read Bytes" value={formatNumber(resources.readBytes)} />
               <DetailRow label="Write Bytes" value={formatNumber(resources.writeBytes)} />
-              <DetailRow label="Resource Fee" value={`${resources.resourceFeeStroops} stroops`} />
             </>
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+function Row({ label, value, mono, link }: { label: string; value: string; mono?: boolean; link?: string }) {
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 border-b border-prism-border pb-3">
+      <span className="text-prism-muted text-sm sm:w-40 shrink-0">{label}</span>
+      {link ? (
+        <Link href={link} className={`text-prism-accent hover:underline break-all ${mono ? "font-mono text-sm" : ""}`}>
+          {value}
+        </Link>
+      ) : (
+        <span className={`break-all ${mono ? "font-mono text-sm" : ""}`}>{value}</span>
+      )}
     </div>
   );
 }

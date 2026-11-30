@@ -47,12 +47,29 @@ export interface AccountRecord {
   signerCount: number;
 }
 
+export interface TokenTransfer {
+  eventId: string;
+  tokenContractId: string;
+  eventType: string;
+  from: string | null;
+  to: string | null;
+  spender: string | null;
+  amount: string;
+  txHash: string;
+  ledger: number;
+  timestamp: string;
+}
+
 export interface ContractEvent {
   id: string;
   contractId: string;
   type: string;
   topic: string[];
   value: string;
+  /** Set only for `contract_created` events. */
+  deployer?: string | null;
+  salt?: string | null;
+  wasmHash?: string | null;
   txHash: string;
   ledger: number;
   timestamp: string;
@@ -68,6 +85,7 @@ export interface ContractInfo {
   executable: "wasm" | "stellar_asset";
   wasmHash?: string;
   liveUntilLedgerSeq?: number;
+  ttl?: number;
   lastModifiedLedgerSeq?: number;
   instanceStorage: StorageEntry[];
   assetDetails?: {
@@ -83,6 +101,7 @@ export interface ContractFunctionSpec {
   name: string;
   inputs: { name: string; type: string }[];
   outputs: string[];
+  doc?: string;
 }
 
 export interface ContractEventSpec {
@@ -97,10 +116,12 @@ export type ContractTypeDef =
   | { kind: "struct"; name: string; doc?: string; fields: { name: string; type: string }[] }
   | { kind: "union"; name: string; doc?: string; cases: { name: string; types: string[] }[] }
   | { kind: "enum"; name: string; doc?: string; cases: { name: string; value: number }[] }
-  | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number }[] };
+  | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number; doc?: string }[] };
 
 export interface ContractWasmInfo {
   size: number;
+  /** False when the WASM carries no readable contract spec section. */
+  hasSpec?: boolean;
   functions: ContractFunctionSpec[];
   events: ContractEventSpec[];
   types: ContractTypeDef[];

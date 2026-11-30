@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { config } from "@/lib/config";
 import "../globals.css";
+import "../print.css";
 import Navbar from "@/components/Navbar";
 import ConfigWarning from "@/components/ConfigWarning";
 import Footer from "@/components/Footer";
+import KeyboardShortcutsProvider from "@/components/KeyboardShortcutsProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL(config.siteUrl),
@@ -32,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ConfigWarning />
         <Navbar />
+        <KeyboardShortcutsProvider />
         <main className="min-h-screen max-w-7xl mx-auto px-4 py-8">
           {children}
         </main>

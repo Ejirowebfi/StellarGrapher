@@ -1,4 +1,21 @@
+# Optional local Stellar network:
+#   docker compose --profile local-network up -d stellar-quickstart
 services:
+  stellar-quickstart:
+    image: stellar/quickstart:latest
+    container_name: prism-stellar-quickstart
+    command: --local
+    profiles:
+      - local-network
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -20,7 +37,7 @@ services:
     environment:
       DATABASE_URL: postgresql://prism:${POSTGRES_PASSWORD:-prism}@postgres:5432/prism
       SOROBAN_RPC_URL: ${NEXT_PUBLIC_SOROBAN_RPC_URL:-https://soroban-testnet.stellar.org}
-      POLL_INTERVAL_MS: "5000"
+      INDEXER_POLL_INTERVAL_MS: "6000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
       interval: 30s

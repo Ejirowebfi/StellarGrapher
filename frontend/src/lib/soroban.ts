@@ -8,6 +8,7 @@ import type {
 } from "@/types";
 import {
   decodeInvocation,
+  hasContractSpec,
   parseContractEvents,
   parseContractSpec,
   parseContractTypes,
@@ -23,6 +24,7 @@ import {
   getIndexedEvents,
   getIndexedStorageEntries,
   getIndexedInvocationReturnValue,
+  searchIndexedEvents,
 } from "./indexed-db";
 
 const RPC_URL = config.sorobanRpcUrl;
@@ -33,6 +35,19 @@ function server(): rpc.Server {
   return _server;
 }
 
+export function isRpcUnreachableError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|network|unreachable|timeout|socket hang up/i.test(
+    message,
+  );
+}
+
+/**
+ * Read a contract's on-chain instance: executable kind (WASM vs. built-in
+ * Stellar asset), WASM hash, TTL, instance storage, and asset details. Returns
+ * null when the instance entry cannot be read. Enriched with indexer-sourced
+ * creator/deployment info when the indexer is configured.
+ */
 export async function getContractInfo(contractId: string): Promise<ContractInfo | null> {
   let info: ContractInfo;
   try {
@@ -72,20 +87,34 @@ export async function getContractInfo(contractId: string): Promise<ContractInfo 
         ? assetDetails 
         : undefined,
     };
-  } catch {
+  } catch (error) {
+    if (isRpcUnreachableError(error)) throw error;
     return null;
+  }
+
+  let ttl: number | undefined;
+  if (info.liveUntilLedgerSeq !== undefined) {
+    try {
+      const latest = await server().getLatestLedger();
+      ttl = Math.max(0, info.liveUntilLedgerSeq - latest.sequence);
+    } catch (err) {
+      console.warn("[soroban] could not fetch latest ledger for contract TTL", err);
+    }
   }
 
   const indexed = await getIndexedContract(contractId);
   return {
     ...info,
+    ttl,
     creator: indexed?.creator,
     deploymentLedger: indexed?.deploymentLedger,
   };
 }
 
+/** The input kinds the storage-key lookup form accepts. */
 export type StorageKeyKind = "symbol" | "string" | "u32" | "address";
 
+/** Parse a raw storage-key input string into an ScVal of the given kind. */
 export function parseStorageKeyInput(raw: string, kind: StorageKeyKind): xdr.ScVal {
   switch (kind) {
     case "symbol":
@@ -99,6 +128,7 @@ export function parseStorageKeyInput(raw: string, kind: StorageKeyKind): xdr.ScV
   }
 }
 
+/** Point-lookup a single storage entry by key and durability. Returns null when absent. */
 export async function lookupStorageEntry(
   contractId: string,
   key: xdr.ScVal,
@@ -120,6 +150,7 @@ export async function lookupStorageEntry(
   }
 }
 
+/** Enumerate every storage key the indexer has seen for a contract. Empty without an indexer. */
 export async function getFullStorageEntries(contractId: string): Promise<StorageEntry[]> {
   if (!isIndexerConfigured()) return [];
   const indexed = await getIndexedStorageEntries(contractId);
@@ -152,6 +183,7 @@ export async function getContractWasmInfo(contractId: string): Promise<ContractW
     const wasm = await server().getContractWasmByContractId(contractId);
     const result: ContractWasmInfo = {
       size: wasm.length,
+      hasSpec: hasContractSpec(wasm),
       functions: parseContractSpec(wasm),
       events: parseContractEvents(wasm),
       types: parseContractTypes(wasm),
@@ -214,6 +246,9 @@ export async function getContractEventsPage(
         type: e.type,
         topic: e.topic,
         value: e.value,
+        deployer: e.deployer,
+        salt: e.salt,
+        wasmHash: e.wasmHash,
         txHash: e.txHash,
         ledger: e.ledger,
         timestamp: e.createdAt,
@@ -224,6 +259,26 @@ export async function getContractEventsPage(
   }
   if (request.before) return { items: [], nextCursor: null, error: null };
   return { ...(await getContractEventsFromRpc(contractId, request.limit)), nextCursor: null };
+}
+
+/**
+ * Full-text search over decoded event topics and values. Only the indexer has
+ * the decoded history to search, so this returns nothing when it is not
+ * configured.
+ */
+export async function searchEvents(query: string, limit = 20): Promise<ContractEvent[]> {
+  if (!isIndexerConfigured()) return [];
+  const events = await searchIndexedEvents(query, limit);
+  return events.map((e) => ({
+    id: e.eventId,
+    contractId: e.contractId,
+    type: e.type,
+    topic: e.topic,
+    value: e.value,
+    txHash: e.txHash,
+    ledger: e.ledger,
+    timestamp: e.createdAt,
+  }));
 }
 
 interface RpcEventsResult {
@@ -262,6 +317,7 @@ async function getContractEventsFromRpc(contractId: string, limit: number): Prom
   }
 }
 
+/** Fetch the most recent invocations for a contract (see getInvocationHistoryPage for paging). */
 export async function getInvocationHistory(
   contractId: string,
   limit = INVOCATION_PAGE_SIZE
@@ -327,6 +383,7 @@ async function getInvocationHistoryFromRpc(contractId: string, limit: number): P
     .sort((a, b) => b.ledger - a.ledger);
 }
 
+/** Resolve a transaction's decoded return value, preferring the indexer's stored copy. */
 export async function getInvocationReturnValue(txHash: string): Promise<string | null> {
   const indexed = await getIndexedInvocationReturnValue(txHash);
   if (indexed !== null) return indexed;
@@ -348,6 +405,7 @@ export interface NetworkActivityItem {
   timestamp: string;
 }
 
+/** Fetch the most recent contract events across the whole network (for the activity feed). */
 export async function getRecentNetworkActivity(limit = 5): Promise<NetworkActivityItem[]> {
   try {
     const s = server();
@@ -379,6 +437,11 @@ export interface SimulationResult {
   instructions?: number;
 }
 
+/**
+ * Simulate a read-only contract call against the configured network and return
+ * its result, resource fee, and CPU instructions. Never mutates state; a failed
+ * simulation is reported with `success: false` and an `error` message.
+ */
 export async function simulateInvocation(
   contractId: string,
   functionName: string,
