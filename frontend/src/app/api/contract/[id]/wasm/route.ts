@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasm, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasm, getContractWasmInfo, getWasmUploadLedger, isRpcUnreachableError } from "@/lib/soroban";
+import { matchesEtag, wasmEtag } from "@/lib/http-cache";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
+
+const CACHE_CONTROL = "public, max-age=3600, immutable";
 
 interface Params { params: { id: string } }
 
@@ -38,24 +41,35 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "NOT_A_WASM_CONTRACT", "This contract has no WASM — it's a Stellar Asset Contract");
   }
 
+  const uploadLedger = info.wasmHash ? await getWasmUploadLedger(info.wasmHash) : null;
+  const etag = uploadLedger === null ? null : wasmEtag(uploadLedger, info.wasmHash!);
+  const cacheHeaders: Record<string, string> = {
+    "Cache-Control": CACHE_CONTROL,
+    ...(etag ? { ETag: etag } : {}),
+  };
+  if (etag && matchesEtag(req.headers.get("if-none-match"), etag)) {
+    return new Response(null, { status: 304, headers: { ...cacheHeaders, Vary: "Accept-Encoding" } });
+  }
+
   if (new URL(req.url).searchParams.get("format") === "json") {
     const parsed = await getContractWasmInfo(params.id);
     if (!parsed) return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
-    return NextResponse.json(parsed);
+    return NextResponse.json(parsed, { headers: cacheHeaders });
   }
 
-  let wasm: Buffer;
+  let rawWasm: Buffer;
   try {
-    wasm = await getContractWasm(params.id);
+    rawWasm = await getContractWasm(params.id);
   } catch (err) {
     console.warn("[api] could not fetch WASM bytecode", err);
     return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
   }
 
-  return new NextResponse(new Uint8Array(wasm), {
+  return new NextResponse(new Uint8Array(rawWasm), {
     headers: {
       "Content-Type": "application/wasm",
       "Content-Disposition": `attachment; filename="${params.id}.wasm"`,
+      ...cacheHeaders,
     },
   });
 });
