@@ -4,6 +4,7 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -38,24 +39,31 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "NOT_A_WASM_CONTRACT", "This contract has no WASM — it's a Stellar Asset Contract");
   }
 
+  // An upgrade rewrites the instance entry, so its ledger versions the WASM.
+  const seq = info.lastModifiedLedgerSeq;
+  const etag = seq === undefined ? null : ledgerEtag("wasm", seq);
+  const unchanged = etag && notModified(req, etag);
+  if (unchanged) return unchanged;
+
   if (new URL(req.url).searchParams.get("format") === "json") {
     const parsed = await getContractWasmInfo(params.id);
     if (!parsed) return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
-    return NextResponse.json(parsed);
+    return NextResponse.json(parsed, { headers: etag ? cacheHeaders(etag) : undefined });
   }
 
-  let wasm: Buffer;
+  let rawWasm: Buffer;
   try {
-    wasm = await getContractWasm(params.id);
+    rawWasm = await getContractWasm(params.id);
   } catch (err) {
     console.warn("[api] could not fetch WASM bytecode", err);
     return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
   }
 
-  return new NextResponse(new Uint8Array(wasm), {
+  return new NextResponse(new Uint8Array(rawWasm), {
     headers: {
       "Content-Type": "application/wasm",
       "Content-Disposition": `attachment; filename="${params.id}.wasm"`,
+      ...(etag ? cacheHeaders(etag) : {}),
     },
   });
 });

@@ -17,6 +17,7 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 | `GET`  | `/api/contract/[id]`                   | Contract metadata: executable, storage summary, deployment info.   |
 | `GET`  | `/api/contract/[id]/storage`           | Point lookups of contract storage by key.                          |
 | `GET`  | `/api/contract/[id]/storage/full`      | Full storage-key enumeration (requires the indexer).               |
+| `GET`  | `/api/contract/[id]/storage/keys`      | Paginated storage keys (requires the indexer).                     |
 | `GET`  | `/api/contract/[id]/invocations`       | Paginated invocation history (cursor-based).                       |
 | `GET`  | `/api/contract/[id]/events`            | Paginated emitted events (cursor-based).                           |
 | `GET`  | `/api/contract/[id]/wasm`              | Download the raw WASM bytecode.                                    |
@@ -62,6 +63,48 @@ curl -o contract.wasm http://localhost:3000/api/contract/<id>/wasm
 }
 ```
 
+## Filtering events and invocations
+
+`/api/contract/[id]/events` and `/api/contract/[id]/invocations` (CSV exports
+included) accept one of two ranges. Both ends are inclusive and either may be
+omitted.
+
+| Parameter    | Value                            |
+| ------------ | -------------------------------- |
+| `ledgerFrom` | Lowest ledger sequence.          |
+| `ledgerTo`   | Highest ledger sequence.         |
+| `startTime`  | Earliest close time, ISO 8601.   |
+| `endTime`    | Latest close time, ISO 8601.     |
+
+Times are a date (`2026-01-31`, meaning midnight UTC) or a date-time with an
+offset (`2026-01-31T12:00:00Z`). Encode a `+` offset as `%2B`.
+
+Mixing a ledger range with a time range, a malformed value, or a start after its
+end answers `400` with `INVALID_RANGE`. Keep the same range parameters on each
+request when following `nextCursor`.
+
+```sh
+curl 'http://localhost:3000/api/contract/<id>/events?ledgerFrom=1000&ledgerTo=2000'
+curl 'http://localhost:3000/api/contract/<id>/invocations?startTime=2026-01-01T00:00:00Z'
+```
+
+Without an indexer, a range only searches the RPC node's retention window. A
+time range there searches at most the first 10,000 events in the window, and
+invocations are derived from at most 200 matching events.
+
+## Storage keys
+
+`GET /api/contract/[id]/storage/keys` lists the live storage keys the indexer has
+observed, ordered by durability then key. It takes `limit` (default 50, max 100)
+and `cursor`.
+
+```json
+{
+  "keys": [{ "durability": "persistent", "key": "Admin", "ledger": 4064026 }],
+  "nextCursor": null
+}
+```
+
 It requires the indexer and answers `503` without one, or `404` with
 `ACCOUNT_NOT_FOUND` for an unknown account.
 
@@ -77,6 +120,14 @@ It requires the indexer and answers `503` without one, or `404` with
 over the last 20 ledger intervals. `activeContracts` counts contracts invoked or
 emitting events in the last 17,280 ledgers (about 24 hours), as seen by the
 indexer, and is `null` without one.
+
+## Caching
+
+`/api/contract/[id]`, `/api/contract/[id]/wasm`, `/api/contract/[id]/abi` and
+`/api/ledger/[seq]` send `Cache-Control: public, max-age=6` and a weak `ETag`
+built from the ledger sequences behind the data. Send it back in `If-None-Match`
+to get `304 Not Modified` with no body while the data is unchanged. A `304` still
+counts against the rate limit.
 
 ## Contract ABI
 
@@ -141,6 +192,7 @@ Match on `code`; the wording of `message` may change.
 | `INVALID_PARAMETER`       | 400    | A parameter has an unacceptable value.                         |
 | `INVALID_LEDGER_SEQUENCE` | 400    | The ledger sequence is not a 32-bit unsigned integer.          |
 | `INVALID_CURSOR`          | 400    | The pagination cursor is malformed.                            |
+| `INVALID_RANGE`           | 400    | The ledger or time range is invalid, or both were supplied.    |
 | `INVALID_SORT`            | 400    | Unknown sort field or direction.                               |
 | `INVALID_JSON`            | 400    | The request body is not valid JSON.                            |
 | `INVALID_ARGUMENTS`       | 400    | Simulation arguments don't fit the function.                   |
@@ -185,6 +237,7 @@ block the others. Counters live in memory, one set per process.
 | `/api/contract/[id]`                             | `contract-info`            | 30 / min   |
 | `/api/contract/[id]/storage`                     | `contract-storage`         | 30 / min   |
 | `/api/contract/[id]/storage/full`                | `contract-storage-full`    | 30 / min   |
+| `/api/contract/[id]/storage/keys`                | `contract-storage-keys`    | 30 / min   |
 | `/api/contract/[id]/invocations`                 | `contract-invocations`     | 30 / min   |
 | `/api/contract/[id]/events`                      | `contract-events`          | 30 / min   |
 | `/api/contract/[id]/wasm`                        | `contract-wasm`            | 30 / min   |
