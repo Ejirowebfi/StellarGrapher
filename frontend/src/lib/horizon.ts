@@ -86,6 +86,7 @@ interface HorizonTransaction {
   memo?: string | null;
   envelope_xdr: string;
   result_xdr: string;
+  paging_token: string;
 }
 
 interface HorizonBalance {
@@ -135,6 +136,50 @@ export async function getTransaction(hash: string): Promise<TransactionRecord> {
 export async function getRecentTransactions(limit = 20): Promise<TransactionRecord[]> {
   const data = await get<HorizonPage<HorizonTransaction>>(`/transactions?order=desc&limit=${limit}`);
   return data._embedded.records.map(mapTransaction);
+}
+
+export interface TransactionPage {
+  items: TransactionRecord[];
+  /** Pass back as `cursor` to get the next older page; null at the end of history. */
+  nextCursor: string | null;
+}
+
+/**
+ * Fetch one page of transactions, newest first, starting strictly after
+ * `cursor`. A page shorter than `limit` means Horizon has nothing older.
+ */
+export async function getTransactionsPage(limit = 20, cursor?: string): Promise<TransactionPage> {
+  const after = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+  const data = await get<HorizonPage<HorizonTransaction>>(
+    `/transactions?order=desc&include_failed=true&limit=${limit}${after}`
+  );
+  const records = data._embedded.records;
+  return {
+    items: records.map(mapTransaction),
+    nextCursor: records.length < limit ? null : records[records.length - 1].paging_token,
+  };
+}
+
+export interface RecentFees {
+  /** Fee charged, in stroops, for each sampled transaction. */
+  fees: number[];
+  firstLedger: number | null;
+  latestLedger: number | null;
+}
+
+/** Fees charged to the latest transactions (200 is the most Horizon returns at once). */
+export async function getRecentFees(): Promise<RecentFees> {
+  // Cached for less than the 6 s ledger refresh, so each poll can see a new ledger.
+  const data = await get<HorizonPage<HorizonTransaction>>(
+    "/transactions?order=desc&include_failed=true&limit=200",
+    5
+  );
+  const records = data._embedded.records;
+  return {
+    fees: records.map((r) => toNumber(r.fee_charged)),
+    firstLedger: records[records.length - 1]?.ledger ?? null,
+    latestLedger: records[0]?.ledger ?? null,
+  };
 }
 
 /** Fetch an account by its `G...` address, including balances, signers, and thresholds. */
